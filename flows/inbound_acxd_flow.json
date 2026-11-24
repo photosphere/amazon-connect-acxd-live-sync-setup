@@ -13,8 +13,13 @@
       },
       "d1a9e0c0-0000-4000-8000-000000000003": {
         "position": {"x": 640, "y": 40},
-        "overrideConsoleVoice": true
+        "overrideConsoleVoice": true,
+        "overrideLanguageAttribute": true,
+        "children": ["d1a9e0c0-0000-4000-8000-000000000014"],
+        "fragments": {"SetContactData": "d1a9e0c0-0000-4000-8000-000000000014"},
+        "parameters": {"TextToSpeechVoice": {"languageCode": "{{LANGUAGE_CODE}}"}}
       },
+      "d1a9e0c0-0000-4000-8000-000000000014": {"position": {"x": 640, "y": 40}, "dynamicParams": []},
       "d1a9e0c0-0000-4000-8000-00000000000b": {
         "position": {"x": 400, "y": 240},
         "parameters": {
@@ -74,6 +79,17 @@
       "Parameters": {"TextToSpeechVoice": "{{TTS_VOICE}}", "TextToSpeechEngine": "{{TTS_ENGINE}}"},
       "Identifier": "d1a9e0c0-0000-4000-8000-000000000003",
       "Type": "UpdateContactTextToSpeechVoice",
+      "Transitions": {
+        "NextAction": "d1a9e0c0-0000-4000-8000-000000000014",
+        "Errors": [
+          {"NextAction": "d1a9e0c0-0000-4000-8000-000000000014", "ErrorType": "NoMatchingError"}
+        ]
+      }
+    },
+    {
+      "Parameters": {"LanguageCode": "{{LANGUAGE_CODE}}"},
+      "Identifier": "d1a9e0c0-0000-4000-8000-000000000014",
+      "Type": "UpdateContactData",
       "Transitions": {
         "NextAction": "d1a9e0c0-0000-4000-8000-00000000000b",
         "Errors": [

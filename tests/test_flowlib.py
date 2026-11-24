@@ -23,7 +23,8 @@ ID09 = "d1a9e0c0-0000-4000-8000-000000000009"
 def inbound_values():
     return {
         "FLOW_NAME": "X Inbound", "SCREENPOP_FLOW_ARN": "arn:sp", "SCREENPOP_FLOW_NAME": "X ScreenPop",
-        "TTS_VOICE": "Zhiyu", "TTS_ENGINE": "Neural", "QUEUE_ARN": "arn:q", "QUEUE_DISPLAY_NAME": "Q",
+        "TTS_VOICE": "Zhiyu", "TTS_ENGINE": "Neural", "LANGUAGE_CODE": "zh-CN",
+        "QUEUE_ARN": "arn:q", "QUEUE_DISPLAY_NAME": "Q",
         "ERROR_MESSAGE": "err", "IDLE_TIMEOUT_MESSAGE": "idle",
         **flowlib.customer_profile_ctx("zh-CN", MESSAGES),
     }
@@ -533,7 +534,7 @@ ID03 = "d1a9e0c0-0000-4000-8000-000000000003"
 
 
 def inbound_for(lang):
-    values = {**inbound_values(), **flowlib.customer_profile_ctx(lang, MESSAGES)}
+    values = {**inbound_values(), **flowlib.customer_profile_ctx(lang, MESSAGES), "LANGUAGE_CODE": lang}
     flow = flowlib.render_inbound_flow(values, fallback_action(), None)
     return flow, {a["Identifier"]: a for a in flow["Actions"]}
 
@@ -542,6 +543,30 @@ def targets(action):
     return [t for _, t in flowlib._transition_targets(action)]
 
 
+ID14 = "d1a9e0c0-0000-4000-8000-000000000014"
+class ContactLanguageTests(unittest.TestCase):
+    """The Agentic CX block opens the ACXD channel of the contact language, so Set voice must set it."""
+    def test_language_block_follows_set_voice(self):
+        for lang in config.SUPPORTED_LANGUAGES:
+            with self.subTest(lang=lang):
+                flow, by_id = inbound_for(lang)
+                block = by_id[ID14]
+                self.assertEqual(block["Type"], "UpdateContactData")
+                self.assertEqual(block["Parameters"], {"LanguageCode": lang})
+                self.assertEqual(targets(by_id[ID03]), [ID14, ID14])
+                self.assertEqual(set(targets(block)), {CID["lookup"]})
+                meta = flow["Metadata"]["ActionMetadata"][ID03]
+                self.assertEqual(meta["fragments"], {"SetContactData": ID14})
+                self.assertTrue(meta["overrideLanguageAttribute"])
+                self.assertEqual(meta["parameters"]["TextToSpeechVoice"], {"languageCode": lang})
+    def test_language_set_before_agentic_cx(self):
+        flow, by_id = inbound_for("zh-CN")
+        order, seen, cur = [], set(), flow["StartAction"]
+        while cur and cur not in seen:
+            seen.add(cur)
+            order.append(cur)
+            cur = by_id[cur]["Transitions"].get("NextAction")
+        self.assertLess(order.index(ID14), order.index(config.AGENTIC_CX_ACTION_ID))
 class CustomerProfileTests(unittest.TestCase):
     def test_inbound_get_customer_profile_action(self):
         flow, by_id = inbound_for("zh-CN")
@@ -560,8 +585,8 @@ class CustomerProfileTests(unittest.TestCase):
         self.assertEqual({e["ErrorType"]: e["NextAction"] for e in tr["Errors"]},
                          {"NoneFoundError": CID["not_found"], "MultipleFoundError": CID["not_found"],
                           "NoMatchingError": CID["not_found"]})
-        # Looked up early: TTS (003) -> lookup on both its outcomes, before the Agentic CX action.
-        tts = by_id[ID03]["Transitions"]
+        # Looked up early: TTS (003) -> language (014) -> lookup on both outcomes, before the Agentic CX action.
+        tts = by_id[ID14]["Transitions"]
         self.assertEqual(tts["NextAction"], CID["lookup"])
         self.assertEqual([e["NextAction"] for e in tts["Errors"]], [CID["lookup"]])
         meta = flow["Metadata"]["ActionMetadata"][CID["lookup"]]

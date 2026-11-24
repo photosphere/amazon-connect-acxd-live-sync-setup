@@ -1108,6 +1108,10 @@ def inbound_ctx(cfg: Config, messages: dict, screenpop_arn: str, queue_arn: str,
         "SCREENPOP_FLOW_NAME": config.screenpop_flow_name(cfg.name_prefix),
         "TTS_VOICE": cfg.tts_voice,
         "TTS_ENGINE": cfg.tts_engine,
+        # Contact language (UpdateContactData after Set voice).  The Agentic CX block opens the ACXD
+        # channel of this locale; without it the contact stays en-US and a zh-CN deployment fails
+        # with "No Channel Is Published For Locale 'en-US'".
+        "LANGUAGE_CODE": cfg.language,
         "QUEUE_ARN": queue_arn,
         "QUEUE_DISPLAY_NAME": queue_display,
         "ERROR_MESSAGE": conn["error_message"],

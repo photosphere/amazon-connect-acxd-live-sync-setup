@@ -316,6 +316,8 @@ class DryRunTests(unittest.TestCase):
             inbound = load(tmp, "dry-run", "inbound_acxd_flow.json")
             hook = [a for a in inbound["Actions"] if a["Type"] == "UpdateContactEventHooks"][0]
             self.assertTrue(hook["Parameters"]["EventHooks"]["DefaultAgentUI"].endswith("DRYRUN-SCREENPOP"))
+            # The contact language must match the ACXD application language (channel connect-zh-CN).
+            self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": "zh-CN"})
             self.assertIn("A20", out)
 
     def test_language_setting_extra(self):  # AC13
@@ -335,6 +337,7 @@ class DryRunTests(unittest.TestCase):
             inbound = load(tmp, "dry-run", "inbound_acxd_flow.json")
             tts = [a for a in inbound["Actions"] if a["Type"] == "UpdateContactTextToSpeechVoice"][0]
             self.assertEqual(tts["Parameters"]["TextToSpeechVoice"], "Joanna")
+            self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": "en-US"})
             text = json.dumps(inbound, ensure_ascii=False)
             self.assertIn('"CustomerName": "Not found"', text)
             self.assertIn('"CustomerEmail": "Not provided"', text)
@@ -1836,6 +1839,7 @@ class LanguageFallbackTests(unittest.TestCase):
         inbound = inbound_from(captured)
         self.assertEqual(action_of(inbound, "UpdateContactTextToSpeechVoice")["Parameters"]["TextToSpeechVoice"],
                          "Joanna")
+        self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": "en-US"})
         en_msgs = deploy.flowlib.load_messages()["en-US"]
         text = json.dumps(inbound, ensure_ascii=False)
         self.assertIn(en_msgs["connect"]["error_message"], text)

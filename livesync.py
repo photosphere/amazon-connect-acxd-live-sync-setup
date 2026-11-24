@@ -84,7 +84,7 @@ PRODUCT_COUNT = 3
 MODEL_COUNT = 4
 CATALOG_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 
-# Inbound flow additions.  LS4: UpdateContactData (language) after the TTS voice action.
+# Inbound flow ids.  LS4: UpdateContactData (language) after the TTS voice action, in the base template.
 LANGUAGE_ACTION_ID = "d1a9e0c0-0000-4000-8000-000000000014"
 TTS_ACTION_ID = "d1a9e0c0-0000-4000-8000-000000000003"
 # Email link: InvokeLambdaFunction -> Compare $.External.linkSent -> MessageParticipant -> Agentic CX.
@@ -287,42 +287,6 @@ def validate_live_sync_nodes(nodes: dict) -> None:
 # Connect inbound flow additions
 # ---------------------------------------------------------------------------
 
-def add_language_block(flow: dict, lang: str) -> dict:
-    """LS4: insert UpdateContactData(LanguageCode) between the TTS voice action and its successor."""
-    flow = copy.deepcopy(flow)
-    actions = flow["Actions"]
-    tts = next((a for a in actions if a.get("Identifier") == TTS_ACTION_ID), None)
-    if tts is None or tts.get("Type") != "UpdateContactTextToSpeechVoice":
-        raise flowlib.FlowValidationError(f"inbound flow has no UpdateContactTextToSpeechVoice {TTS_ACTION_ID}")
-    if any(a.get("Identifier") == LANGUAGE_ACTION_ID for a in actions):
-        raise flowlib.FlowValidationError(f"inbound flow already has action {LANGUAGE_ACTION_ID}")
-    successor = (tts.get("Transitions") or {}).get("NextAction")
-    language_action = {
-        "Parameters": {"LanguageCode": lang},
-        "Identifier": LANGUAGE_ACTION_ID,
-        "Type": "UpdateContactData",
-        "Transitions": {"NextAction": successor,
-                        "Errors": [{"NextAction": successor, "ErrorType": "NoMatchingError"}]},
-    }
-    tts["Transitions"]["NextAction"] = LANGUAGE_ACTION_ID
-    for err in tts["Transitions"].get("Errors") or []:
-        err["NextAction"] = LANGUAGE_ACTION_ID
-    actions.insert(actions.index(tts) + 1, language_action)
-    am = flow.setdefault("Metadata", {}).setdefault("ActionMetadata", {})
-    tts_meta = am.setdefault(TTS_ACTION_ID, {})
-    position = copy.deepcopy(tts_meta.get("position") or {"x": 0, "y": 0})
-    # Same metadata shape as the Set voice block with "Set language" in LiveSyncFlow.json.
-    tts_meta.update({
-        "children": [LANGUAGE_ACTION_ID],
-        "fragments": {"SetContactData": LANGUAGE_ACTION_ID},
-        "overrideLanguageAttribute": True,
-    })
-    tts_meta.setdefault("parameters", {})["TextToSpeechVoice"] = {"languageCode": lang}
-    am[LANGUAGE_ACTION_ID] = {"position": position, "dynamicParams": []}
-    flowlib.validate_connect_flow(flow)
-    return flow
-
-
 def _retarget(action: dict, old: str, new: str) -> None:
     tr = action.get("Transitions") or {}
     if tr.get("NextAction") == old:
@@ -402,8 +366,11 @@ def render_inbound_flow(ctx_values: dict, captured_action: dict, captured_metada
                if not v]
     if missing:
         raise flowlib.FlowValidationError(f"{', '.join(missing)} missing from the inbound flow context")
+    # LS4: the base template already carries the UpdateContactData(LanguageCode) block.
+    if ctx.setdefault("LANGUAGE_CODE", lang) != lang:
+        raise flowlib.FlowValidationError(f"LANGUAGE_CODE {ctx['LANGUAGE_CODE']} != {LANGUAGE_CTX_KEY} {lang}")
     flow = _base_render_inbound_flow(ctx, captured_action, captured_metadata)
-    return add_email_link_block(add_language_block(flow, lang), arn, message)
+    return add_email_link_block(flow, arn, message)
 
 
 # ---------------------------------------------------------------------------
