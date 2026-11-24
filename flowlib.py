@@ -606,8 +606,16 @@ def render_inbound_flow(ctx_values: dict, captured_action: dict, captured_metada
         load_template(INBOUND_TEMPLATE), ctx,
         splice=SpliceSpec(action=captured_action, action_metadata=captured_metadata),
     )
+    mark_agentic_voice_provider(flow)
     validate_connect_flow(flow)
     return flow
+def mark_agentic_voice_provider(flow: dict) -> None:
+    """Show "Amazon Connect agentic voice" as the Set voice provider when the engine is connect:agentic."""
+    tts = next((a for a in flow.get("Actions", []) if a.get("Identifier") == config.TTS_ACTION_ID), None)
+    if not tts or (tts.get("Parameters") or {}).get("TextToSpeechEngine") != config.AGENTIC_TTS_ENGINE:
+        return
+    meta = flow.setdefault("Metadata", {}).setdefault("ActionMetadata", {}).setdefault(config.TTS_ACTION_ID, {})
+    meta.setdefault("parameters", {})["TextToSpeechEngine"] = {"voiceProvider": config.AGENTIC_TTS_ENGINE}
 
 
 # ---------------------------------------------------------------------------

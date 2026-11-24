@@ -318,6 +318,11 @@ class DryRunTests(unittest.TestCase):
             self.assertTrue(hook["Parameters"]["EventHooks"]["DefaultAgentUI"].endswith("DRYRUN-SCREENPOP"))
             # The contact language must match the ACXD application language (channel connect-zh-CN).
             self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": "zh-CN"})
+            # Set voice: provider "Amazon Connect agentic voice", voice Yue.
+            tts = action_of(inbound, "UpdateContactTextToSpeechVoice")
+            self.assertEqual(tts["Parameters"], {"TextToSpeechVoice": "YUE", "TextToSpeechEngine": "connect:agentic"})
+            self.assertEqual(inbound["Metadata"]["ActionMetadata"][tts["Identifier"]]["parameters"]
+                             ["TextToSpeechEngine"], {"voiceProvider": "connect:agentic"})
             self.assertIn("A20", out)
 
     def test_language_setting_extra(self):  # AC13
@@ -336,7 +341,7 @@ class DryRunTests(unittest.TestCase):
             self.assertTrue(app["description"].startswith("Device fault"))
             inbound = load(tmp, "dry-run", "inbound_acxd_flow.json")
             tts = [a for a in inbound["Actions"] if a["Type"] == "UpdateContactTextToSpeechVoice"][0]
-            self.assertEqual(tts["Parameters"]["TextToSpeechVoice"], "Joanna")
+            self.assertEqual(tts["Parameters"], {"TextToSpeechVoice": "TIFFANY", "TextToSpeechEngine": "connect:agentic"})
             self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": "en-US"})
             text = json.dumps(inbound, ensure_ascii=False)
             self.assertIn('"CustomerName": "Not found"', text)
@@ -1838,7 +1843,7 @@ class LanguageFallbackTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
         inbound = inbound_from(captured)
         self.assertEqual(action_of(inbound, "UpdateContactTextToSpeechVoice")["Parameters"]["TextToSpeechVoice"],
-                         "Joanna")
+                         "TIFFANY")
         self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": "en-US"})
         en_msgs = deploy.flowlib.load_messages()["en-US"]
         text = json.dumps(inbound, ensure_ascii=False)
@@ -1866,7 +1871,7 @@ class LanguageFallbackTests(unittest.TestCase):
         self.assertEqual(code, 0, err)
         inbound = inbound_from(captured)
         self.assertEqual(action_of(inbound, "UpdateContactTextToSpeechVoice")["Parameters"]["TextToSpeechVoice"],
-                         "Joanna")
+                         "TIFFANY")
 
 
 class IdempotencyAndSummaryTests(unittest.TestCase):

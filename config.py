@@ -251,6 +251,10 @@ AGENTIC_CX_ACTION_ID = "d1a9e0c0-0000-4000-8000-000000000004"
 # A1: Type of the real Agentic CX block action (live flow 'AI Agent - ACXD',
 # evidence/connect_agentic_cx_action__AI_Agent_ACXD.json).
 AGENTIC_CX_ACTION_TYPE = "ConnectParticipantWithAgenticCX"
+# Set voice with Voice provider "Amazon Connect agentic voice": the engine value, also written as
+# ActionMetadata parameters.TextToSpeechEngine.voiceProvider (console exports of agentic Set voice blocks).
+AGENTIC_TTS_ENGINE = "connect:agentic"
+TTS_ACTION_ID = "d1a9e0c0-0000-4000-8000-000000000003"
 # A1: Parameters other than AgentConfiguration, copied from the real action in
 # flow 'AI Agent - ACXD' (console defaults: agentic voice + Pondering Pong filler).
 AGENTIC_CX_STATIC_PARAMETERS = {

@@ -559,6 +559,13 @@ class ContactLanguageTests(unittest.TestCase):
                 self.assertEqual(meta["fragments"], {"SetContactData": ID14})
                 self.assertTrue(meta["overrideLanguageAttribute"])
                 self.assertEqual(meta["parameters"]["TextToSpeechVoice"], {"languageCode": lang})
+    def test_voice_provider_metadata_only_for_agentic_engine(self):
+        flow, _ = inbound_for("zh-CN")  # fixture: Zhiyu / Neural
+        self.assertNotIn("TextToSpeechEngine", flow["Metadata"]["ActionMetadata"][ID03]["parameters"])
+        values = {**inbound_values(), "TTS_VOICE": "YUE", "TTS_ENGINE": "connect:agentic"}
+        flow = flowlib.render_inbound_flow(values, fallback_action(), None)
+        self.assertEqual(flow["Metadata"]["ActionMetadata"][ID03]["parameters"]["TextToSpeechEngine"],
+                         {"voiceProvider": "connect:agentic"})
     def test_language_set_before_agentic_cx(self):
         flow, by_id = inbound_for("zh-CN")
         order, seen, cur = [], set(), flow["StartAction"]

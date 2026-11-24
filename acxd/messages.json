@@ -17,8 +17,8 @@
     "connect": {
       "error_message": "抱歉，系统暂时无法处理您的请求，请稍后再拨。再见。",
       "idle_timeout_message": "由于长时间没有收到您的回复，本次会话将结束。再见。",
-      "tts_voice": "Zhiyu",
-      "tts_engine": "Neural"
+      "tts_voice": "YUE",
+      "tts_engine": "connect:agentic"
     },
     "screenpop": {
       "heading": "客户与设备故障信息",
@@ -57,8 +57,8 @@
     "connect": {
       "error_message": "Sorry, we are unable to process your request right now. Please call again later. Goodbye.",
       "idle_timeout_message": "We have not heard from you for a while, so this conversation will end. Goodbye.",
-      "tts_voice": "Joanna",
-      "tts_engine": "Neural"
+      "tts_voice": "TIFFANY",
+      "tts_engine": "connect:agentic"
     },
     "screenpop": {
       "heading": "Customer and device fault",

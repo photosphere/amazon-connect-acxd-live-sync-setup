@@ -65,7 +65,7 @@ ACXD API key 的来源优先级：环境变量 `ACXD_API_KEY` > `--acxd-api-key-
 | ACXD 应用 | 新建（重跑时按名称更新）专用应用 `AgenticCareSelfService`，不会修改 workshop1014 等已有应用 | `--reuse-acxd-application --acxd-application-id <ID>` |
 | 部署环境 / deploymentAlias | `production`；deploymentAlias 取自本次创建 / 更新的部署（GetApplicationDeployment），自动写入入站流的 `ConnectParticipantWithAgenticCX` 块 | `--acxd-environment` |
 | 语言 | `zh-CN`；未显式指定 `--language` 时，如果 ACXD 以语言原因拒绝（假设 A21），会自动改用 `en-US` 重新执行 flow / 应用 / build，Connect 流也随之使用 en-US 提示语和声音 | `--language zh-CN` / `--language en-US`（显式指定时不回退） |
-| TTS 声音 | 按最终语言：zh-CN `Zhiyu`、en-US `Joanna`，引擎 `Neural` | `--tts-voice` / `--tts-engine` |
+| TTS 声音 | Voice provider 为 Amazon Connect agentic voice（引擎 `connect:agentic`），按最终语言：zh-CN `YUE`（Yue）、en-US `TIFFANY`（Tiffany） | `--tts-voice` / `--tts-engine` |
 
 ### 顺序保证
 
@@ -200,7 +200,7 @@ ACXD API key 的来源优先级：环境变量 `ACXD_API_KEY` > `--acxd-api-key-
 | `--language` | 可选覆盖：`zh-CN` / `en-US`。不指定时默认 `zh-CN`，并在 ACXD 以语言原因拒绝时自动改用 `en-US`（复用模式除外）；显式指定时不回退。单独运行 `--phase connect` 且不指定时，使用 `deploy_state.json` 中记录的最终语言 |
 | `--name-prefix` / `NAME_PREFIX` | 资源名前缀，默认 `AgenticCare`。优先级：命令行参数 > 环境变量 `NAME_PREFIX` > 交互提示 > 默认值。必须字母开头，共 3–31 位字母或数字（`^[A-Za-z][A-Za-z0-9]{2,30}$`），保证所有派生名称合法。派生名称：ACXD flowId `<前缀>Intake`、Generative Journey 节点名 `<前缀>Journey`、ACXD 应用 `<前缀>SelfService`、Connect 流 `<前缀> ScreenPop Flow` / `<前缀> Inbound ACXD Flow`。用同一前缀重跑会更新（覆盖）这些同名资源，换新前缀会另建一套。上下文变量（`DeviceName` 等）及其 metadata（`/device-fault`、`device-fault-selfservice`）不随前缀变化，所有前缀共用。交互模式下未指定时会询问 |
 | `--overwrite-untagged-resources`（旧名 `--overwrite-untagged-application` 仍可用） | 允许覆盖不是本脚本创建的同名 ACXD 应用 / ACXD flow / Connect 流（默认拒绝，退出 2，见“幂等重跑”的同名资源保护）。会替换这些资源的内容，优先改用 `--name-prefix` |
-| `--tts-voice` / `--tts-engine` | Connect 提示语声音，默认 zh-CN `Zhiyu`、en-US `Joanna`，引擎 `Neural` |
+| `--tts-voice` / `--tts-engine` | Connect 提示语声音，默认 zh-CN `YUE`、en-US `TIFFANY`，引擎 `connect:agentic`（Amazon Connect agentic voice） |
 | `--agentic-cx-action-file` | 可选覆盖：Agentic CX action JSON（单个 action 或完整流 JSON） |
 | `--agentic-cx-reference-flow-id` | 可选覆盖：控制台中手工配置了 Agentic CX 块的参考流 ID 或 ARN |
 | `--agentic-cx-action-identifier` | 按 Identifier 指定参考流中的 action |
@@ -340,7 +340,7 @@ python3 deploy.py --phase acxd --region <REGION> \
 - A14 已确认：`languageSettings` 条目为 `{"languageCode": ..., "useLex3pAsr": false}`。
 - A15 仍未验证（强支持）：实网 flow 中存在人工构造的 nodeId。
 - A16 已确认：未知路由 403 且类型只在 `x-amzn-ErrorType` 头中；不存在的应用 404 `ResourceNotFoundException`。
-- A17 仍未验证：实网语音流在 Agentic CX 块前设置 `connect:agentic` TTS，本项目暂未加。
+- A17 仍未验证：ACXD 对话使用应用默认 TTS 声音。入站流的 Set voice 已改为 `connect:agentic`（zh-CN `YUE`、en-US `TIFFANY`），并设置联系语言。
 - A18 已确认（applicationId）/ 已推翻并修正（alias）：`Alias` 是 deploymentAlias 随机串，不是环境名。
 - A19 仍未验证：Detail 视图的转义行为只能人工检查。
 - A20 仍未验证（强支持）：实网 escalate 节点都没有 `sendContext`，生产流仍能读到上下文变量。
