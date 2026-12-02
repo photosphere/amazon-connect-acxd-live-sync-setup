@@ -5,6 +5,7 @@
     "entryPointPosition": {"x": 40, "y": 40},
     "ActionMetadata": {
       "d1a9e0c0-0000-4000-8000-000000000001": {"position": {"x": 160, "y": 40}},
+      "d1a9e0c0-0000-4000-8000-000000000018": {"position": {"x": 160, "y": 240}},
       "d1a9e0c0-0000-4000-8000-000000000002": {
         "position": {"x": 400, "y": 40},
         "parameters": {
@@ -52,7 +53,7 @@
     },
     "Annotations": [],
     "name": "{{FLOW_NAME}}",
-    "description": "Inbound flow: Customer Profiles lookup by caller number, ACXD self-service collects device name, model and fault description, then screen pop and transfer to queue",
+    "description": "Inbound flow: voice recording of customer, agent and automated interaction (bot), Customer Profiles lookup by caller number, ACXD self-service collects device name, model and fault description, then screen pop and transfer to queue",
     "type": "contactFlow",
     "status": "published",
     "hash": {}
@@ -62,7 +63,27 @@
       "Parameters": {"FlowLoggingBehavior": "Enabled"},
       "Identifier": "d1a9e0c0-0000-4000-8000-000000000001",
       "Type": "UpdateFlowLoggingBehavior",
-      "Transitions": {"NextAction": "d1a9e0c0-0000-4000-8000-000000000002"}
+      "Transitions": {"NextAction": "d1a9e0c0-0000-4000-8000-000000000018"}
+    },
+    {
+      "Parameters": {
+        "VoiceBehavior": {
+          "VoiceRecordingBehavior": {
+            "RecordedParticipants": ["Agent", "Customer"],
+            "IVRRecordingBehavior": "Enabled"
+          },
+          "VoiceAnalyticsBehavior": {"Enabled": "False"}
+        }
+      },
+      "Identifier": "d1a9e0c0-0000-4000-8000-000000000018",
+      "Type": "UpdateContactRecordingAndAnalyticsBehavior",
+      "Transitions": {
+        "NextAction": "d1a9e0c0-0000-4000-8000-000000000002",
+        "Errors": [
+          {"NextAction": "d1a9e0c0-0000-4000-8000-000000000002", "ErrorType": "NoMatchingError"},
+          {"NextAction": "d1a9e0c0-0000-4000-8000-000000000002", "ErrorType": "ChannelMismatch"}
+        ]
+      }
     },
     {
       "Parameters": {"EventHooks": {"DefaultAgentUI": "{{SCREENPOP_FLOW_ARN}}"}},
