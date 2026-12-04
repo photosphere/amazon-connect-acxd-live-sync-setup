@@ -20,9 +20,10 @@
   ACXD 工作区通过只读 ListWorkspaces 发现（多个时取 deploy_state.json 中记录的，
   否则要求 --acxd-workspace-id）；队列默认 BasicQueue，没有时取名称排序后的第一个
   STANDARD 队列；应用默认新建专用应用 AgenticCareSelfService；部署环境 production，
-  deploymentAlias 取自本次部署；语言默认 zh-CN（可选 zh-CN / en-US / ja-JP），未显式
-  指定 --language 时 ACXD 以语言原因拒绝会自动改用 en-US。三种语言的 Set voice 都使用
-  Amazon Connect agentic voice（zh-CN YUE、en-US TIFFANY、ja-JP AIKO）。
+  deploymentAlias 取自本次部署；语言默认 zh-CN（可选 zh-CN / en-US / ja-JP / de-DE /
+  it-IT），未显式指定 --language 时 ACXD 以语言原因拒绝会自动改用 en-US。所有语言的
+  Set voice 都使用 Amazon Connect agentic voice（zh-CN YUE、en-US TIFFANY、ja-JP AIKO、
+  de-DE VIKTORIA、it-IT FRANCESCA）。
 
 要求：Python >= 3.10（boto3==1.43.49 的要求），pip install -r requirements.txt。
 

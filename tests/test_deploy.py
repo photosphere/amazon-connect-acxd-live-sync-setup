@@ -372,9 +372,33 @@ class DryRunTests(unittest.TestCase):
             bar = action_of(load(tmp, "dry-run", "screenpop_flow.json"), "ShowView")["Parameters"]["ViewData"]
             self.assertEqual([b["Label"] for b in bar["AttributeBar"]][:3], ["お客様氏名", "着信番号", "メールアドレス"])
 
+    def test_de_de_and_it_it(self):
+        cases = {
+            "de-DE": ("VIKTORIA", "Selbstservice", "Nicht gefunden", ["Kundenname", "Telefonnummer", "E-Mail"]),
+            "it-IT": ("FRANCESCA", "Self-service", "Non trovato", ["Nome cliente", "Numero di telefono", "Email"]),
+        }
+        for lang, (voice, desc, not_found, labels) in cases.items():
+            with self.subTest(lang=lang), tempfile.TemporaryDirectory() as tmp, clean_env():
+                self.assertEqual(run_main(dry_args(tmp, "--language", lang))[0], 0)
+                app = load(tmp, "dry-run", "acxd_application.json")
+                expected_ls = [{"languageCode": lang, "useLex3pAsr": False}]
+                self.assertEqual(app["settings"]["languageCode"], lang)
+                self.assertEqual(app["settings"]["languageSettings"], expected_ls)
+                self.assertEqual(load(tmp, "dry-run", "acxd_build.json")["languageSettings"], expected_ls)
+                self.assertTrue(app["description"].startswith(desc))
+                inbound = load(tmp, "dry-run", "inbound_acxd_flow.json")
+                tts = action_of(inbound, "UpdateContactTextToSpeechVoice")
+                self.assertEqual(tts["Parameters"], {"TextToSpeechVoice": voice, "TextToSpeechEngine": "connect:agentic"})
+                self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": lang})
+                text = json.dumps(inbound, ensure_ascii=False)
+                self.assertIn(f'"CustomerName": "{not_found}"', text)
+                self.assertIn('"$.Customer.FirstName $.Customer.LastName"', text)
+                bar = action_of(load(tmp, "dry-run", "screenpop_flow.json"), "ShowView")["Parameters"]["ViewData"]
+                self.assertEqual([b["Label"] for b in bar["AttributeBar"]][:3], labels)
+
     def test_every_language_defaults_to_agentic_voice(self):
         # Voice ids verified against the console's agentic voice list (GET /contact-flows/api/agentic-voices).
-        expected = {"zh-CN": "YUE", "en-US": "TIFFANY", "ja-JP": "AIKO"}
+        expected = {"zh-CN": "YUE", "en-US": "TIFFANY", "ja-JP": "AIKO", "de-DE": "VIKTORIA", "it-IT": "FRANCESCA"}
         self.assertEqual(set(config.SUPPORTED_LANGUAGES), set(expected))
         for lang, voice in expected.items():
             with self.subTest(lang=lang), tempfile.TemporaryDirectory() as tmp, clean_env():
@@ -2106,7 +2130,8 @@ class CollectArgsTests(unittest.TestCase):
 
     def test_language_choice(self):  # 4(d)
         for answer, lang, explicit in (("2", "en-US", True), ("en-US", "en-US", True), ("3", "ja-JP", True),
-                                       ("ja-JP", "ja-JP", True), ("", "zh-CN", False), ("1", "zh-CN", False)):
+                                       ("ja-JP", "ja-JP", True), ("4", "de-DE", True), ("5", "it-IT", True),
+                                       ("it-IT", "it-IT", True), ("", "zh-CN", False), ("1", "zh-CN", False)):
             with clean_env():
                 args, _, _ = collect(self, ["--dry-run", "--instance-arn", TARN, "--acxd-environment", "qa"],
                                      [answer, ""])

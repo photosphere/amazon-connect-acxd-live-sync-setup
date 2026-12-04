@@ -298,6 +298,10 @@ class RenderFlowTests(unittest.TestCase):
             "en-US": ["Customer name", "Phone number", "Email", "Device name", "Device model",
                       "Fault description"],
             "ja-JP": ["お客様氏名", "着信番号", "メールアドレス", "機器の名前", "型番", "故障内容"],
+            "de-DE": ["Kundenname", "Telefonnummer", "E-Mail", "Gerätename", "Gerätemodell",
+                      "Fehlerbeschreibung"],
+            "it-IT": ["Nome cliente", "Numero di telefono", "Email", "Nome dispositivo", "Modello dispositivo",
+                      "Descrizione guasto"],
         }
         for lang in config.SUPPORTED_LANGUAGES:
             bar = self._view(flowlib.render_screenpop_flow(lang, MESSAGES, "us-east-1", "X"))["AttributeBar"]
