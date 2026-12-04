@@ -167,10 +167,10 @@ class LanguageTests(ProfileMixin, unittest.TestCase):
         cfg = mock.Mock(language="en-US", language_explicit=False, reuse_application=False)
         self.assertEqual(deploy._language_attempts(cfg), ["en-US"])
 
-    def test_base_still_offers_both(self):
+    def test_base_still_offers_all(self):
         livesync.restore_profile(self.saved)
         try:
-            self.assertEqual(config.SUPPORTED_LANGUAGES, ("zh-CN", "en-US"))
+            self.assertEqual(config.SUPPORTED_LANGUAGES, ("zh-CN", "en-US", "ja-JP"))
             self.assertEqual(deploy.build_parser().parse_args(["--language", "zh-CN"]).language, "zh-CN")
         finally:
             self.saved = livesync.apply_profile()

@@ -351,6 +351,44 @@ class DryRunTests(unittest.TestCase):
             self.assertEqual([b["Label"] for b in bar["AttributeBar"]][:3],
                              ["Customer name", "Phone number", "Email"])
 
+    def test_ja_jp(self):
+        with tempfile.TemporaryDirectory() as tmp, clean_env():
+            self.assertEqual(run_main(dry_args(tmp, "--language", "ja-JP"))[0], 0)
+            app = load(tmp, "dry-run", "acxd_application.json")
+            expected_ls = [{"languageCode": "ja-JP", "useLex3pAsr": False}]
+            self.assertEqual(app["settings"]["languageCode"], "ja-JP")
+            self.assertEqual(app["settings"]["languageSettings"], expected_ls)
+            self.assertEqual(load(tmp, "dry-run", "acxd_build.json")["languageSettings"], expected_ls)
+            self.assertTrue(app["description"].startswith("機器故障"))
+            inbound = load(tmp, "dry-run", "inbound_acxd_flow.json")
+            tts = action_of(inbound, "UpdateContactTextToSpeechVoice")
+            self.assertEqual(tts["Parameters"], {"TextToSpeechVoice": "AIKO", "TextToSpeechEngine": "connect:agentic"})
+            self.assertEqual(inbound["Metadata"]["ActionMetadata"][tts["Identifier"]]["parameters"]
+                             ["TextToSpeechEngine"], {"voiceProvider": "connect:agentic"})
+            self.assertEqual(action_of(inbound, "UpdateContactData")["Parameters"], {"LanguageCode": "ja-JP"})
+            text = json.dumps(inbound, ensure_ascii=False)
+            self.assertIn('"CustomerName": "見つかりません"', text)
+            self.assertIn('"$.Customer.LastName $.Customer.FirstName"', text)
+            bar = action_of(load(tmp, "dry-run", "screenpop_flow.json"), "ShowView")["Parameters"]["ViewData"]
+            self.assertEqual([b["Label"] for b in bar["AttributeBar"]][:3], ["お客様氏名", "着信番号", "メールアドレス"])
+
+    def test_every_language_defaults_to_agentic_voice(self):
+        # Voice ids verified against the console's agentic voice list (GET /contact-flows/api/agentic-voices).
+        expected = {"zh-CN": "YUE", "en-US": "TIFFANY", "ja-JP": "AIKO"}
+        self.assertEqual(set(config.SUPPORTED_LANGUAGES), set(expected))
+        for lang, voice in expected.items():
+            with self.subTest(lang=lang), tempfile.TemporaryDirectory() as tmp, clean_env():
+                self.assertEqual(run_main(dry_args(tmp, "--language", lang))[0], 0)
+                inbound = load(tmp, "dry-run", "inbound_acxd_flow.json")
+                tts = action_of(inbound, "UpdateContactTextToSpeechVoice")
+                self.assertEqual(tts["Parameters"],
+                                 {"TextToSpeechVoice": voice, "TextToSpeechEngine": config.AGENTIC_TTS_ENGINE})
+                self.assertEqual(inbound["Metadata"]["ActionMetadata"][tts["Identifier"]]["parameters"]
+                                 ["TextToSpeechEngine"], {"voiceProvider": config.AGENTIC_TTS_ENGINE})
+                acx = action_of(inbound, config.AGENTIC_CX_ACTION_TYPE)
+                self.assertEqual(acx["Parameters"]["SpeechRecognitionConfiguration"],
+                                 {"SpeechRecognitionEngine": "AMAZON_AGENTIC_VOICE"})
+
     def _agentic(self, tmp):
         inbound = load(tmp, "dry-run", "inbound_acxd_flow.json")
         action = [a for a in inbound["Actions"] if a["Identifier"] == config.AGENTIC_CX_ACTION_ID][0]
@@ -1764,6 +1802,9 @@ class LanguageFallbackTests(unittest.TestCase):
         self.assertFalse(deploy.is_language_failure({**echo, "details": "node 13 invalid"}))
         self.assertTrue(deploy.is_language_failure({**echo, "details": "Unsupported language zh-CN"}))
         self.assertTrue(deploy.is_language_failure("Invalid locale"))
+        self.assertTrue(deploy.is_language_failure({"buildId": "B1", "status": "FAILED",
+                                                    "languageSettings": [{"languageCode": "ja-JP"}],
+                                                    "details": "ja-JP is not enabled"}))
         self.assertFalse(deploy.is_language_failure("Missing required field nodes"))
 
     def run_acxd(self, fake, tmp, *extra):
@@ -2064,13 +2105,14 @@ class CollectArgsTests(unittest.TestCase):
         self.assertFalse(any("实例" in s for s in seen))
 
     def test_language_choice(self):  # 4(d)
-        for answer, explicit in (("2", True), ("en-US", True), ("", False), ("1", False)):
+        for answer, lang, explicit in (("2", "en-US", True), ("en-US", "en-US", True), ("3", "ja-JP", True),
+                                       ("ja-JP", "ja-JP", True), ("", "zh-CN", False), ("1", "zh-CN", False)):
             with clean_env():
                 args, _, _ = collect(self, ["--dry-run", "--instance-arn", TARN, "--acxd-environment", "qa"],
                                      [answer, ""])
                 cfg = deploy.validate_config(args)
             self.assertIs(cfg.language_explicit, explicit, answer)
-            self.assertEqual(cfg.language, "en-US" if explicit else "zh-CN")
+            self.assertEqual(cfg.language, lang, answer)
 
     def test_instance_and_queue_lists(self):  # 4(e)
         client, stub = connect_client()

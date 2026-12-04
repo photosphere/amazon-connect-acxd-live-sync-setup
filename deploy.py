@@ -6,8 +6,8 @@
      型号、故障描述并让客户确认，最后 Escalate 回 Connect），ACXD application，
      然后新建 build、轮询至 BUILT，再部署到指定环境并轮询至 deployed。
   2. Connect 阶段（--phase connect）：创建 / 更新 screenpop 流（ShowView + Detail
-     视图显示客户与设备六项）与入站流（日志 → DefaultAgentUI 事件流 → TTS 声音 →
-     按来电号码查询客户资料（Customer Profiles）→ Agentic CX 块 → 写联系人属性 →
+     视图显示客户与设备六项）与入站流（日志 → DefaultAgentUI 事件流 → Set voice
+     （Amazon Connect agentic voice，并设置联系人语言属性）→ 按来电号码查询客户资料（Customer Profiles）→ Agentic CX 块 → 写联系人属性 →
      设置队列 → 转队列）。
   3. --phase all（默认）依次执行以上两个阶段：先完成 Connect 只读预检，再把 ACXD
      部署到 deployed，最后才写 Connect 流。
@@ -20,8 +20,9 @@
   ACXD 工作区通过只读 ListWorkspaces 发现（多个时取 deploy_state.json 中记录的，
   否则要求 --acxd-workspace-id）；队列默认 BasicQueue，没有时取名称排序后的第一个
   STANDARD 队列；应用默认新建专用应用 AgenticCareSelfService；部署环境 production，
-  deploymentAlias 取自本次部署；语言默认 zh-CN，未显式指定 --language 时 ACXD 以
-  语言原因拒绝会自动改用 en-US。
+  deploymentAlias 取自本次部署；语言默认 zh-CN（可选 zh-CN / en-US / ja-JP），未显式
+  指定 --language 时 ACXD 以语言原因拒绝会自动改用 en-US。三种语言的 Set voice 都使用
+  Amazon Connect agentic voice（zh-CN YUE、en-US TIFFANY、ja-JP AIKO）。
 
 要求：Python >= 3.10（boto3==1.43.49 的要求），pip install -r requirements.txt。
 
@@ -281,8 +282,8 @@ def build_parser() -> argparse.ArgumentParser:
                         + config.OWNER_TAG + "，内容也不是本脚本的模板）。默认遇到这样的同名资源时，在任何写操作之前"
                         "退出 2（不推荐，优先改用 --name-prefix）")
     if len(config.SUPPORTED_LANGUAGES) > 1:
-        lang_help = (f"对话语言，默认 {config.DEFAULT_LANGUAGE}；未显式指定时，ACXD 以语言原因拒绝会自动改用 "
-                     f"{config.FALLBACK_LANGUAGE}（显式指定则不回退）")
+        lang_help = (f"对话语言（{' / '.join(config.SUPPORTED_LANGUAGES)}），默认 {config.DEFAULT_LANGUAGE}；"
+                     f"未显式指定时，ACXD 以语言原因拒绝会自动改用 {config.FALLBACK_LANGUAGE}（显式指定则不回退）")
     else:
         lang_help = f"对话语言，只支持 {config.DEFAULT_LANGUAGE}"
     p.add_argument("--language", choices=config.SUPPORTED_LANGUAGES, default=None, help=lang_help)
@@ -798,7 +799,8 @@ def collect_missing_args(args, prompter) -> None:
         lang = prompter.choice("对话语言：", [
             (config.DEFAULT_LANGUAGE,
              f"{config.DEFAULT_LANGUAGE}（ACXD 以语言原因拒绝时自动改用 {config.FALLBACK_LANGUAGE}）"),
-            (config.FALLBACK_LANGUAGE, config.FALLBACK_LANGUAGE)], default=config.DEFAULT_LANGUAGE)
+            *[(lang, lang) for lang in config.SUPPORTED_LANGUAGES if lang != config.DEFAULT_LANGUAGE]],
+            default=config.DEFAULT_LANGUAGE)
         # The default keeps args.language None so the automatic en-US fallback still applies.
         if lang != config.DEFAULT_LANGUAGE:
             args.language = lang

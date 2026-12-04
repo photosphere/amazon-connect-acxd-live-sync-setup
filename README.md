@@ -64,8 +64,8 @@ ACXD API key 的来源优先级：环境变量 `ACXD_API_KEY` > `--acxd-api-key-
 | 队列 | `BasicQueue`；实例中没有时，取按名称排序后的第一个 STANDARD 队列（打 WARN）；一个 STANDARD 队列都没有时退出 2 | `--queue-arn` 或 `--queue-name`（最多提供一个） |
 | ACXD 应用 | 新建（重跑时按名称更新）专用应用 `AgenticCareSelfService`，不会修改 workshop1014 等已有应用 | `--reuse-acxd-application --acxd-application-id <ID>` |
 | 部署环境 / deploymentAlias | `production`；deploymentAlias 取自本次创建 / 更新的部署（GetApplicationDeployment），自动写入入站流的 `ConnectParticipantWithAgenticCX` 块 | `--acxd-environment` |
-| 语言 | `zh-CN`；未显式指定 `--language` 时，如果 ACXD 以语言原因拒绝（假设 A21），会自动改用 `en-US` 重新执行 flow / 应用 / build，Connect 流也随之使用 en-US 提示语和声音 | `--language zh-CN` / `--language en-US`（显式指定时不回退） |
-| TTS 声音 | Voice provider 为 Amazon Connect agentic voice（引擎 `connect:agentic`），按最终语言：zh-CN `YUE`（Yue）、en-US `TIFFANY`（Tiffany） | `--tts-voice` / `--tts-engine` |
+| 语言 | `zh-CN`；未显式指定 `--language` 时，如果 ACXD 以语言原因拒绝（假设 A21），会自动改用 `en-US` 重新执行 flow / 应用 / build，Connect 流也随之使用 en-US 提示语和声音。所选语言必须先在 ACXD 工作区的 Translations → Languages 中添加（见“前提”） | `--language zh-CN` / `--language en-US` / `--language ja-JP`（显式指定时不回退） |
+| TTS 声音 | Voice provider 为 Amazon Connect agentic voice（引擎 `connect:agentic`），按最终语言：zh-CN `YUE`（Yue）、en-US `TIFFANY`（Tiffany）、ja-JP `AIKO`（Aiko）。三个声音 ID 已按控制台的 agentic voice 列表（`GET /contact-flows/api/agentic-voices`）核对；Agentic CX 块的语音识别同样是 `AMAZON_AGENTIC_VOICE` | `--tts-voice` / `--tts-engine` |
 
 ### 顺序保证
 
@@ -148,7 +148,7 @@ ACXD API key 的来源优先级：环境变量 `ACXD_API_KEY` > `--acxd-api-key-
 - 前提：实例已启用 Customer Profiles（默认域名形如 `amazon-connect-<INSTANCE_ALIAS>`）。块的写法（`GetCustomerProfile`、`_phone`、结果在 `$.Customer.*`、三个错误分支）取自实例中的已发布流与官方文档（A22）。
 - 顺序：弹屏共 6 项，默认客户姓名 / 来电号码 / 邮箱在前，设备三项在后，全部可复制。调整顺序只需改 `config.SCREENPOP_FIELDS`（属性栏与表格同时生效）；`config.FIELDS` 仍只代表 ACXD 收集的三项。
 - 来电号码始终取 `$.CustomerEndpoint.Address`，即使没有找到客户资料。
-- 姓名：zh-CN 显示“姓 名”，en-US 显示“First Last”，格式在 `acxd/messages.json` 的 `screenpop.customer.name_format`。zh-CN 中间保留一个空格：只有空格分隔的两个引用经过运行时验证，两个引用紧挨着（`{LastName}{FirstName}`）未经验证，校验器会拒绝。要去掉空格，先拨测确认紧挨着的引用能被解析，再放开 `flowlib.customer_name_expression` 中的检查。
+- 姓名：zh-CN 显示“姓 名”，ja-JP 显示“姓 名”，en-US 显示“First Last”，格式在 `acxd/messages.json` 的 `screenpop.customer.name_format`。zh-CN 中间保留一个空格：只有空格分隔的两个引用经过运行时验证，两个引用紧挨着（`{LastName}{FirstName}`）未经验证，校验器会拒绝。要去掉空格，先拨测确认紧挨着的引用能被解析，再放开 `flowlib.customer_name_expression` 中的检查。
 - 邮箱：优先 `EmailAddress`；不含 `@` 时改用 `BusinessEmailAddress`；都没有时显示“未提供” / “Not provided”。`PersonalEmailAddress` 无法由该块请求，不使用。
 - 找不到资料、匹配到多个资料或查询出错时，姓名与邮箱显示“未找到” / “Not found”。
 - 找到资料但资料中没有姓和名时（例如只按电话建档的资料），0c 写入的姓名只剩分隔空格；随后的 Compare（12，`$.Attributes.CustomerName` Equals `" "`）把它改为“未提供” / “Not provided”（13，`screenpop.customer.no_name`）。比较值由 `name_format` 去掉引用后得出。临时发布流已确认 Connect 接受该写法且保存时不去掉空格；运行时是否命中尚未拨测，不命中时姓名仍显示空白，通话不受影响。
@@ -159,6 +159,7 @@ ACXD API key 的来源优先级：环境变量 `ACXD_API_KEY` > `--acxd-api-key-
 - Amazon Connect **Customer** 实例（Agentic CX 块只在 Customer 实例中可用），位于 ACXD 可用区域：us-east-1、us-west-2、eu-central-1、eu-west-2、ap-southeast-2、ap-northeast-2、ap-northeast-1、ap-southeast-1、ca-central-1。
 - 一个已有的 STANDARD 队列（默认使用 `BasicQueue`）。
 - 由 Account Admin 在 Admin Hub **手工**创建：ACXD 工作区、programmatic user（在该工作区有可编辑与部署的角色，并能列出工作区）以及它的 API key（形如 `<prefix>.<secret>`，只显示一次）。脚本不创建这些。
+- ACXD 工作区必须已添加所选对话语言：在 ACXD 控制台打开工作区 → Translations → Languages → Add language，保存并点 Apply languages。新建的工作区默认只有 en-US，使用 zh-CN 或 ja-JP 前要先手工添加。公开的 ACXD API 没有读取或修改工作区语言的接口，脚本无法检查。缺少语言时 flow 和 build 都成功，但 deployment 约 2 秒后变为 failed 且不返回原因，Connect 流不会创建，也不会触发 en-US 回退。
 - Python ≥ 3.10，安装依赖：`python3 -m pip install -r requirements.txt`（只依赖 `boto3==1.43.49`，ACXD 部分只用标准库 `urllib`）。
 - AWS 凭证（标准 boto3 凭证链）需要以下 Connect 权限：`connect:DescribeInstance`、`DescribeQueue`、`ListQueues`、`ListContactFlows`、`DescribeContactFlow`、`CreateContactFlow`、`UpdateContactFlowContent`、`TagResource`（新建流时写入归属标签需要）。
 
@@ -171,7 +172,7 @@ ACXD API key 的来源优先级：环境变量 `ACXD_API_KEY` > `--acxd-api-key-
 | `flowlib.py` | 模板加载、占位符替换、流校验器、Agentic CX action 挑选与分支重建 |
 | `config.py` | 全部常量与假设 A1–A22（`FIELDS` 是三个字段名的唯一来源；`CUSTOMER_FIELDS` / `SCREENPOP_FIELDS` 是客户资料字段与弹屏顺序；两输入的默认值 `DEFAULT_LANGUAGE` / `FALLBACK_LANGUAGE` / `DEFAULT_QUEUE_NAME` 也在这里） |
 | `acxd/acxd_flow.json` | ACXD flow 节点模板（9 个节点：start、欢迎语、Generative Journey、重试 loop + 提示、3 个 Generative Text、Escalate） |
-| `acxd/messages.json` | zh-CN / en-US 提示语、Connect 错误提示、弹屏标签 |
+| `acxd/messages.json` | zh-CN / en-US / ja-JP 提示语、Connect 错误提示、弹屏标签 |
 | `flows/inbound_acxd_flow.json` | Connect 入站流模板 |
 | `flows/screenpop_flow.json` | Connect 弹屏流模板 |
 | `flows/fragments/agentic_cx_action.unverified.json` | 未验证的 Agentic CX 占位片段（只用于 dry-run） |
@@ -197,10 +198,10 @@ ACXD API key 的来源优先级：环境变量 `ACXD_API_KEY` > `--acxd-api-key-
 | `--acxd-application-id` | connect 阶段单独运行时用于生成 / 校验 Agentic CX action；配合 `--reuse-acxd-application` 时指定要复用的现有应用。在 acxd / all 阶段不配合 `--reuse-acxd-application` 时会被忽略（打 WARN），仍使用 `AgenticCareSelfService` |
 | `--acxd-deployment-alias` / `ACXD_DEPLOYMENT_ALIAS` | 已部署环境的 `deploymentAlias`（Agentic CX 块的 `Alias`，随机字符串，不是环境名），connect 阶段单独运行时使用；须匹配 `^[A-Za-z0-9_-]{1,128}$` |
 | `--reuse-acxd-application` | ACXD 阶段把 flow 部署进 `--acxd-application-id`（必须是 UUID）指定的现有应用，而不是新建 `AgenticCareSelfService`：追加 flow、把 Welcome 默认流改为本 flow，并替换该应用 `--acxd-environment` 的部署。`--language` 必须在该应用的 `languageCodes` 中。与 `--phase connect` 一起使用时无效果（只告警）。见“复用现有 ACXD 应用” |
-| `--language` | 可选覆盖：`zh-CN` / `en-US`。不指定时默认 `zh-CN`，并在 ACXD 以语言原因拒绝时自动改用 `en-US`（复用模式除外）；显式指定时不回退。单独运行 `--phase connect` 且不指定时，使用 `deploy_state.json` 中记录的最终语言 |
+| `--language` | 可选覆盖：`zh-CN` / `en-US` / `ja-JP`。不指定时默认 `zh-CN`，并在 ACXD 以语言原因拒绝时自动改用 `en-US`（复用模式除外）；显式指定时不回退。单独运行 `--phase connect` 且不指定时，使用 `deploy_state.json` 中记录的最终语言 |
 | `--name-prefix` / `NAME_PREFIX` | 资源名前缀，默认 `AgenticCare`。优先级：命令行参数 > 环境变量 `NAME_PREFIX` > 交互提示 > 默认值。必须字母开头，共 3–31 位字母或数字（`^[A-Za-z][A-Za-z0-9]{2,30}$`），保证所有派生名称合法。派生名称：ACXD flowId `<前缀>Intake`、Generative Journey 节点名 `<前缀>Journey`、ACXD 应用 `<前缀>SelfService`、Connect 流 `<前缀> ScreenPop Flow` / `<前缀> Inbound ACXD Flow`。用同一前缀重跑会更新（覆盖）这些同名资源，换新前缀会另建一套。上下文变量（`DeviceName` 等）及其 metadata（`/device-fault`、`device-fault-selfservice`）不随前缀变化，所有前缀共用。交互模式下未指定时会询问 |
 | `--overwrite-untagged-resources`（旧名 `--overwrite-untagged-application` 仍可用） | 允许覆盖不是本脚本创建的同名 ACXD 应用 / ACXD flow / Connect 流（默认拒绝，退出 2，见“幂等重跑”的同名资源保护）。会替换这些资源的内容，优先改用 `--name-prefix` |
-| `--tts-voice` / `--tts-engine` | Connect 提示语声音，默认 zh-CN `YUE`、en-US `TIFFANY`，引擎 `connect:agentic`（Amazon Connect agentic voice） |
+| `--tts-voice` / `--tts-engine` | Connect 提示语声音，默认 zh-CN `YUE`、en-US `TIFFANY`、ja-JP `AIKO`，引擎 `connect:agentic`（Amazon Connect agentic voice）。`--tts-engine` 填 `Neural` / `Generative` / `Standard` 时改用 Amazon Polly（声音名需与之匹配） |
 | `--agentic-cx-action-file` | 可选覆盖：Agentic CX action JSON（单个 action 或完整流 JSON） |
 | `--agentic-cx-reference-flow-id` | 可选覆盖：控制台中手工配置了 Agentic CX 块的参考流 ID 或 ARN |
 | `--agentic-cx-action-identifier` | 按 Identifier 指定参考流中的 action |
@@ -304,7 +305,7 @@ python3 deploy.py --phase acxd --region <REGION> \
 | A18 | 已按实网流确认：`AgentConfiguration.Alias` 即 `deploymentAlias`（随机字符串），环境名只出现在 ActionMetadata 的 displayName 中 | `--acxd-deployment-alias`；采集的 action 只用于挑选与告警 |
 | **A19** | Detail 视图会转义表格中代入的属性值 | 不转义时设 `config.SCREENPOP_SECTIONS_SHOW_VALUES = False`（六项只在纯文本属性栏显示） |
 | **A20** | Escalate 节点不设 `sendContext` 时上下文变量仍会回传 | 联系人属性为空时设 `config.ESCALATE_NODE_METADATA = {"name": "EscalateToAgent", "sendContext": True}` 后重跑 `--phase acxd` |
-| A21 | ACXD 以语言原因拒绝时，错误信息（400）或 FAILED build 对象中（先去掉 `languageSettings` / `languageCodes` / `languageCode` / `mainLanguageCode` 等回显字段）含 `language` / `locale` / `zh-cn`。误判时最多多做一次 en-US 尝试，失败后照常报错，不写任何 Connect 流；漏判时按原样失败，并提示 `--language en-US` | `config.LANGUAGE_FAILURE_KEYWORDS` / `LANGUAGE_ECHO_KEYS` |
+| A21 | ACXD 以语言原因拒绝时，错误信息（400）或 FAILED build 对象中（先去掉 `languageSettings` / `languageCodes` / `languageCode` / `mainLanguageCode` 等回显字段）含 `language` / `locale` / `zh-cn` / `ja-jp`。误判时最多多做一次 en-US 尝试，失败后照常报错，不写任何 Connect 流；漏判时按原样失败，并提示 `--language en-US` | `config.LANGUAGE_FAILURE_KEYWORDS` / `LANGUAGE_ECHO_KEYS` |
 | A22 | 已按实网流与文档确认 `GetCustomerProfile` 写法；zh-CN 姓名保留空格（紧挨着的两个引用未经运行时验证）；`Compare` 的 `TextContains` 与空白姓名的 `Equals " "` 已由临时发布流确认 Connect 接受，运行时是否命中未拨测 | `config.CUSTOMER_PROFILE_NAME_TOKENS`、`messages.json` 的 `screenpop.customer` |
 
 ## 真实环境验证步骤
@@ -340,7 +341,7 @@ python3 deploy.py --phase acxd --region <REGION> \
 - A14 已确认：`languageSettings` 条目为 `{"languageCode": ..., "useLex3pAsr": false}`。
 - A15 仍未验证（强支持）：实网 flow 中存在人工构造的 nodeId。
 - A16 已确认：未知路由 403 且类型只在 `x-amzn-ErrorType` 头中；不存在的应用 404 `ResourceNotFoundException`。
-- A17 仍未验证：ACXD 对话使用应用默认 TTS 声音。入站流的 Set voice 已改为 `connect:agentic`（zh-CN `YUE`、en-US `TIFFANY`），并设置联系语言。
+- A17 仍未验证：ACXD 对话使用应用默认 TTS 声音。入站流的 Set voice 已改为 `connect:agentic`（zh-CN `YUE`、en-US `TIFFANY`、ja-JP `AIKO`），并设置联系语言。
 - A18 已确认（applicationId）/ 已推翻并修正（alias）：`Alias` 是 deploymentAlias 随机串，不是环境名。
 - A19 仍未验证：Detail 视图的转义行为只能人工检查。
 - A20 仍未验证（强支持）：实网 escalate 节点都没有 `sendContext`，生产流仍能读到上下文变量。
@@ -404,7 +405,7 @@ python3 tools/check_flows.py output/dry-run
 
 - 只做过只读探测与 `--preflight`，尚未执行任何写步骤：ACXD 是否接受新的 Generative Journey / Generative Text flow 与 build（结构取自参考流 Maintplink，由 W1 的 build 结果最终确认）、zh-CN 下 Haiku 的对话与提取效果（A6/A11）、默认 TTS 声音（A17）、弹屏渲染（A10）与转义（A19）仍未验证。
 - 对话由 Generative Journey（Haiku）完成：助手逐项询问、复述三项并接受更正，最后统一播报一条转接提示（不再区分“已确认 / 未确认”两种转接提示）。
-- 三项的值由 Generative Text 从对话记录中提取（例如把口述数字规整为型号 X50），不是客户原话的逐字记录；客户没有提供的项写为 `未提供`（zh-CN）/ `not provided`（en-US），弹屏中显示该词。Generative Journey 结束后、播报转接提示前会依次调用 3 次 Haiku。
+- 三项的值由 Generative Text 从对话记录中提取（例如把口述数字规整为型号 X50），不是客户原话的逐字记录；客户没有提供的项写为 `未提供`（zh-CN / ja-JP）/ `not provided`（en-US），弹屏中显示该词。Generative Journey 结束后、播报转接提示前会依次调用 3 次 Haiku。
 - Connect 没有只校验（validate-only）的流 API（`CreateContactFlow --status SAVED` 也是写操作），所以 Connect 是否接受生成的流 JSON（包括 Agentic CX 块，A1 结构取自实网流）只有在 W3 才能证明；`--preflight` 只运行本地校验器。
 - 不创建 Connect 实例、队列、座席、ACXD 工作区或 API key；不关联电话号码；不提供删除 / 回滚命令。
 - 客户更正时助手最多再复述一次，之后仍有疑问的内容由坐席在弹屏中核对。
@@ -418,7 +419,7 @@ python3 tools/check_flows.py output/dry-run
 
 ## Live Sync 产品报修演示（deploy_livesync.py）
 
-**只支持英语（en-US）**：ACXD 应用、Connect 流（语言块 + agentic 声音 KATIE）、页面、邮件和弹屏标签都是英文；`--language` 只接受 `en-US`，交互模式不再询问对话语言，也没有语言回退。`deploy.py` 单独使用时仍支持 zh-CN / en-US。
+**只支持英语（en-US）**：ACXD 应用、Connect 流（语言块 + agentic 声音 KATIE）、页面、邮件和弹屏标签都是英文；`--language` 只接受 `en-US`，交互模式不再询问对话语言，也没有语言回退。`deploy.py` 单独使用时仍支持 zh-CN / en-US / ja-JP。
 
 客户先拨打热线（座机、手机都可以）。Connect 入站流调用 Lambda，用 SES 把报修页面的链接发到邮箱；客户在任意设备上打开链接，页面在 CloudFront 上，通过 Touchpoint 的 `external` 模式绑定到这通电话。电话里的语音助手一边说话一边驱动页面：
 

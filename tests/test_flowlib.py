@@ -154,12 +154,12 @@ class MessageTests(unittest.TestCase):
             with self.assertRaises(FlowValidationError):
                 flowlib.render_message(text)
 
-    def test_messages_both_languages(self):
-        zh, en = MESSAGES["zh-CN"]["acxd"], MESSAGES["en-US"]["acxd"]
-        self.assertEqual(set(zh), set(en))
-        self.assertEqual(set(zh), {"welcome", "journey_prompt", "exit_details_collected",
-                                   "exit_human_handoff", "retry", "transfer", "extract"})
-        for lang, msgs in (("zh-CN", zh), ("en-US", en)):
+    def test_messages_all_languages(self):
+        self.assertEqual(set(MESSAGES), set(config.SUPPORTED_LANGUAGES))
+        for lang in config.SUPPORTED_LANGUAGES:
+            msgs = MESSAGES[lang]["acxd"]
+            self.assertEqual(set(msgs), {"welcome", "journey_prompt", "exit_details_collected",
+                                         "exit_human_handoff", "retry", "transfer", "extract"}, lang)
             self.assertEqual(set(msgs["extract"]), set(config.FIELDS), lang)
             texts = [v for k, v in msgs.items() if k != "extract"] + list(msgs["extract"].values())
             for text in texts:
@@ -297,8 +297,9 @@ class RenderFlowTests(unittest.TestCase):
             "zh-CN": ["客户姓名", "来电号码", "邮箱", "设备名称", "设备型号", "故障描述"],
             "en-US": ["Customer name", "Phone number", "Email", "Device name", "Device model",
                       "Fault description"],
+            "ja-JP": ["お客様氏名", "着信番号", "メールアドレス", "機器の名前", "型番", "故障内容"],
         }
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             bar = self._view(flowlib.render_screenpop_flow(lang, MESSAGES, "us-east-1", "X"))["AttributeBar"]
             self.assertEqual(len(bar), 6, lang)
             self.assertEqual([b["Value"] for b in bar], [f"$.Attributes.{f}" for f in expected_fields], lang)
@@ -316,7 +317,7 @@ class RenderFlowTests(unittest.TestCase):
 
     def test_screenpop_under_byte_limit(self):
         for show in (True, False):
-            for lang in ("zh-CN", "en-US"):
+            for lang in config.SUPPORTED_LANGUAGES:
                 with mock.patch.object(config, "SCREENPOP_SECTIONS_SHOW_VALUES", show):
                     flow = flowlib.render_screenpop_flow(lang, MESSAGES, "us-east-1", "X")
                 view = [a for a in flow["Actions"] if a["Type"] == "ShowView"][0]
@@ -328,7 +329,7 @@ class RenderFlowTests(unittest.TestCase):
         self.assertIn("NFR5", str(cm.exception))
 
     def test_screenpop_labels_cover_fields(self):
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             sp = MESSAGES[lang]["screenpop"]
             self.assertEqual(set(sp["labels"]), set(config.SCREENPOP_FIELDS), lang)
             self.assertEqual(set(sp["customer"]), {"name_format", "not_found", "no_name", "no_email"}, lang)
@@ -349,7 +350,7 @@ class RenderFlowTests(unittest.TestCase):
         self.assertNotIn("<b>x</b>", ts)
 
     def test_no_user_input_or_split(self):
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             nodes = flowlib.render_acxd_flow(lang, MESSAGES, PREFIX)
             types = {n["type"] for n in nodes.values()}
             self.assertFalse(types & {"user_input", "split"}, lang)
@@ -359,7 +360,7 @@ class RenderFlowTests(unittest.TestCase):
 
     def test_generative_journey_node(self):
         self.assertEqual(config.GENERATIVE_MODEL_TYPE, "anthropic.claude-haiku-4-5")
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             nodes = flowlib.render_acxd_flow(lang, MESSAGES, PREFIX)
             gjs = [k for k, n in nodes.items() if n["type"] == "generative_journey"]
             self.assertEqual(gjs, [N("03")], lang)
@@ -385,7 +386,7 @@ class RenderFlowTests(unittest.TestCase):
     def test_journey_name_follows_prefix(self):
         self.assertEqual(config.acxd_journey_name("AgenticCare"), "AgenticCareJourney")
         for prefix, expected in (("AgenticCare", "AgenticCareJourney"), ("AgenticCareGJ", "AgenticCareGJJourney")):
-            for lang in ("zh-CN", "en-US"):
+            for lang in config.SUPPORTED_LANGUAGES:
                 nodes = flowlib.render_acxd_flow(lang, MESSAGES, prefix)
                 self.assertEqual(nodes[N("03")]["metadata"]["name"], expected, (prefix, lang))
                 others = [n["metadata"]["name"] for k, n in nodes.items() if k != N("03")]
@@ -400,7 +401,7 @@ class RenderFlowTests(unittest.TestCase):
         self.assertEqual([n["metadata"]["name"] for n in gj], ["{{JOURNEY_NAME}}"])
 
     def test_generative_text_nodes(self):
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             nodes = flowlib.render_acxd_flow(lang, MESSAGES, PREFIX)
             gts = [k for k, n in nodes.items() if n["type"] == "generative_text"]
             self.assertEqual(gts, [N("06"), N("07"), N("08")], lang)
@@ -417,7 +418,7 @@ class RenderFlowTests(unittest.TestCase):
                                  [(status_cond(s), nxt) for s in ("success", "timeout", "failure")])
 
     def test_data_chain_to_escalate(self):
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             nodes = flowlib.render_acxd_flow(lang, MESSAGES, PREFIX)
             esc = nodes[N("09")]
             self.assertEqual(esc["type"], "escalate")
@@ -433,7 +434,7 @@ class RenderFlowTests(unittest.TestCase):
         produced by a generative_text and set on the escalate node (4-stage chain a/b/d)."""
         inbound = json.dumps(flowlib.render_inbound_flow(inbound_values(), fallback_action(), None))
         consumed = set(re.findall(r"\$\.AgenticCX\.ContextVariables\.([A-Za-z_]+)", inbound))
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             sp = json.dumps(flowlib.render_screenpop_flow(lang, MESSAGES, "us-east-1", "X"))
             shown = set(re.findall(r"\$\.Attributes\.([A-Za-z_]+)", sp))
             self.assertEqual(consumed, set(config.FIELDS))
@@ -459,7 +460,7 @@ class RenderFlowTests(unittest.TestCase):
             elif isinstance(obj, list):
                 for v in obj:
                     yield from walk(v)
-        for lang in ("zh-CN", "en-US"):
+        for lang in config.SUPPORTED_LANGUAGES:
             models = list(walk(flowlib.render_acxd_flow(lang, MESSAGES, PREFIX)))
             self.assertEqual(len(models), 4, lang)  # 1 Generative Journey + 3 Generative Text
             self.assertEqual(set(models), {config.GENERATIVE_MODEL_TYPE}, lang)

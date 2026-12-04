@@ -119,7 +119,7 @@ DEFAULT_LANGUAGE = "zh-CN"
 FALLBACK_LANGUAGE = "en-US"
 # Languages offered by --language and the interactive prompt (a profile may narrow this, e.g. the
 # Live Sync profile only supports en-US: then there is no prompt and no fallback).
-SUPPORTED_LANGUAGES = ("zh-CN", "en-US")
+SUPPORTED_LANGUAGES = ("zh-CN", "en-US", "ja-JP")
 # Queue used when neither --queue-arn nor --queue-name is given (else first STANDARD queue by name).
 DEFAULT_QUEUE_NAME = "BasicQueue"
 # Workspace discovery source 3 (ListWorkspaces 401/403 only): at most this many published contact
@@ -128,7 +128,7 @@ WORKSPACE_DISCOVERY_MAX_FLOWS = 100
 # A21: an ACXD rejection counts as a language failure when the error message or the
 # FAILED build object - with the LANGUAGE_ECHO_KEYS fields removed, because every
 # build echoes its languageSettings - contains one of these lower-case keywords.
-LANGUAGE_FAILURE_KEYWORDS = ("language", "locale", "zh-cn")
+LANGUAGE_FAILURE_KEYWORDS = ("language", "locale", "zh-cn", "ja-jp")
 LANGUAGE_ECHO_KEYS = frozenset({"languageSettings", "languageCodes", "languageCode", "mainLanguageCode"})
 # Console links printed in the final summary.  The ACXD URL matches the
 # application URL format of the admin website; the flow editor URL is a
